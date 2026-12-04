@@ -166,6 +166,28 @@ ingress:
 
 Complete the values, replace `<domain-name>` with your target domain, and configure the server. Please check the server configuration in the file `CONFIGURATION.md` of the SharingHub server repository.
 
+As an alternative to Ingress, configure an HTTPRoute to attach SharingHub to an existing Gateway:
+
+```yaml
+httproute:
+  enabled: true
+  parentRefs:
+    - name: gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - sharinghub.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+```
+
+This requires Gateway API v1 CRDs, a compatible Gateway controller, and an existing Gateway listener that permits routes from the SharingHub namespace. Configure TLS on the Gateway listener; the chart does not create the Gateway or its certificates. `parentRefs` is required. Omit `hostnames` to match all hostnames accepted by the listener. Route labels, annotations, matches, filters, timeouts, and rule names can also be configured under `httproute`. Every rule forwards to the SharingHub service. Ingress and HTTPRoute cannot be enabled together.
+
+Support for specific rule fields and filters depends on the installed Gateway API CRDs and controller.
+
 When all is done, install/update your deployment:
 
 ```bash

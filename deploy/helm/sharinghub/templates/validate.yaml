@@ -1,0 +1,8 @@
+{{- if .Values.httproute.enabled }}
+  {{- if .Values.ingress.enabled }}
+    {{- fail "ingress.enabled and httproute.enabled cannot both be true" }}
+  {{- end }}
+  {{- if not .Values.httproute.parentRefs }}
+    {{- fail "httproute.parentRefs is required when httproute.enabled=true" }}
+  {{- end }}
+{{- end }}

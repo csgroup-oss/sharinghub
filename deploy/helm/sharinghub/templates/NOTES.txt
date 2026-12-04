@@ -5,6 +5,16 @@
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
   {{- end }}
 {{- end }}
+{{- else if .Values.httproute.enabled }}
+  HTTPRoute {{ include "sharinghub.fullname" . }} is configured for the application.
+  Check the Gateway listener for its address and HTTP/HTTPS configuration.
+  {{- with .Values.httproute.hostnames }}
+  Configured hostnames:
+  {{- range . }}
+    - {{ . }}
+  {{- end }}
+  {{- end }}
+  kubectl get httproute --namespace {{ .Release.Namespace }} {{ include "sharinghub.fullname" . }}
 {{- else if contains "NodePort" .Values.service.type }}
   export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "sharinghub.fullname" . }})
   export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")

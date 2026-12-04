@@ -184,9 +184,56 @@ httproute:
             value: /
 ```
 
-This requires Gateway API v1 CRDs, a compatible Gateway controller, and an existing Gateway listener that permits routes from the SharingHub namespace. Configure TLS on the Gateway listener; the chart does not create the Gateway or its certificates. `parentRefs` is required. Omit `hostnames` to match all hostnames accepted by the listener. Route labels, annotations, matches, filters, timeouts, and rule names can also be configured under `httproute`. Every rule forwards to the SharingHub service. Ingress and HTTPRoute cannot be enabled together.
+This configuration requires Gateway API v1 CRDs, a compatible Gateway controller, and an existing Gateway listener that permits routes from the SharingHub namespace. Configure TLS on the Gateway listener; the chart does not create the Gateway or its certificates. `parentRefs` is required unless the chart-managed ListenerSet below is enabled. Omit `hostnames` to match all hostnames accepted by the listener. Route labels, annotations, matches, filters, timeouts, and rule names can also be configured under `httproute`. Every application rule forwards to the SharingHub service. Ingress and HTTPRoute cannot be enabled together.
 
 Support for specific rule fields and filters depends on the installed Gateway API CRDs and controller.
+
+To manage listeners and TLS alongside SharingHub, enable the optional ListenerSet:
+
+```yaml
+httproute:
+  enabled: true
+
+listenerset:
+  enabled: true
+  hostname: sharinghub.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod-envoy
+  parentRef:
+    name: envoy
+    namespace: envoy-gateway-system
+  httpRedirect:
+    enabled: true
+```
+
+ListenerSet support requires Gateway API v1.5+ CRDs, a compatible controller,
+and a parent Gateway that allows ListenerSets from the release namespace.
+The chart creates an HTTPS listener on port 443 by default. TLS terminates using
+`listenerset.tls.secretName`, which defaults to `{release-fullname}-tls`.
+Provide the TLS Secret yourself, or annotate the ListenerSet for cert-manager
+v1.20+ with ListenerSet support enabled to manage the certificate. The chart
+does not create Certificate resources directly.
+
+When `httproute.parentRefs` is empty, the route automatically attaches to the
+chart's ListenerSet using `listenerset.listenerName`. Empty `httproute.hostnames`
+defaults to `listenerset.hostname` when set. Explicit route references and
+hostnames still take precedence, and existing Ingress and Gateway-only
+configurations are unchanged.
+
+`listenerset.httpRedirect.enabled` adds an HTTP listener on port 80 and a
+308 redirect route to the configured HTTPS port. It is disabled by default and
+requires the synthesized HTTPS listener with TLS termination. The HTTP listener
+also permits cert-manager's HTTP-01 challenge routes; point the hostname at the
+Gateway before certificate issuance. The issuer must use the Gateway HTTP-01
+solver, not an Ingress solver.
+
+Listener labels, annotations, allowed routes, port, protocol and TLS settings
+are configurable under `listenerset`. For an HTTP-only listener, set
+`protocol: HTTP`, `port: 80`, `listenerName: http` and `tls.enabled: false`.
+For advanced configurations, `listenerset.listeners` replaces the synthesized
+listener list entirely; set `listenerset.listenerName` to the HTTP/HTTPS entry
+the application route should use. Automatic HTTP redirection cannot be used with
+an explicit listener list.
 
 When all is done, install/update your deployment:
 

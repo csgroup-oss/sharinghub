@@ -7,11 +7,19 @@
 {{- end }}
 {{- else if .Values.httproute.enabled }}
   HTTPRoute {{ include "sharinghub.fullname" . }} is configured for the application.
+  {{- if .Values.listenerset.enabled }}
+  ListenerSet {{ include "sharinghub.fullname" . }} configures listeners on the parent Gateway.
+  kubectl get listenerset --namespace {{ .Release.Namespace }} {{ include "sharinghub.fullname" . }}
+  {{- end }}
   Check the Gateway listener for its address and HTTP/HTTPS configuration.
   {{- with .Values.httproute.hostnames }}
   Configured hostnames:
   {{- range . }}
     - {{ . }}
+  {{- end }}
+  {{- else }}
+  {{- if and .Values.listenerset.enabled .Values.listenerset.hostname }}
+  Configured hostname: {{ .Values.listenerset.hostname }}
   {{- end }}
   {{- end }}
   kubectl get httproute --namespace {{ .Release.Namespace }} {{ include "sharinghub.fullname" . }}

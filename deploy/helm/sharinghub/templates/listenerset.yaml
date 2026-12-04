@@ -1,0 +1,41 @@
+{{- if .Values.listenerset.enabled -}}
+{{- $listenerset := .Values.listenerset -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: {{ include "sharinghub.fullname" . }}
+  labels:
+    {{- merge (include "sharinghub.labels" . | fromYaml) $listenerset.labels | toYaml | nindent 4 }}
+  {{- with $listenerset.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRef:
+    {{- toYaml $listenerset.parentRef | nindent 4 }}
+  listeners:
+    {{- if $listenerset.listeners }}
+    {{- toYaml $listenerset.listeners | nindent 4 }}
+    {{- else }}
+    - name: {{ $listenerset.listenerName }}
+      hostname: {{ $listenerset.hostname | quote }}
+      port: {{ $listenerset.port }}
+      protocol: {{ $listenerset.protocol }}
+      {{- if $listenerset.tls.enabled }}
+      tls:
+        mode: {{ $listenerset.tls.mode }}
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: {{ $listenerset.tls.secretName | default (printf "%s-tls" (include "sharinghub.fullname" .)) }}
+      {{- end }}
+      allowedRoutes:
+        {{- toYaml $listenerset.allowedRoutes | nindent 8 }}
+    {{- if $listenerset.httpRedirect.enabled }}
+    - name: http
+      hostname: {{ $listenerset.hostname | quote }}
+      port: 80
+      protocol: HTTP
+    {{- end }}
+    {{- end }}
+{{- end }}

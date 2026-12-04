@@ -1,0 +1,23 @@
+{{- if and .Values.listenerset.enabled .Values.listenerset.httpRedirect.enabled -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "sharinghub.fullname" . }}-https-redirect
+  labels:
+    {{- include "sharinghub.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: {{ include "sharinghub.fullname" . }}
+      sectionName: http
+  hostnames:
+    - {{ .Values.listenerset.hostname | quote }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            port: {{ .Values.listenerset.port }}
+            statusCode: 308
+{{- end }}

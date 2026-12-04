@@ -143,18 +143,50 @@ httproute:
   enabled: false
   labels: {}
   annotations: {}
-  # References to existing Gateways; required when enabled.
+  # References to existing Gateways or ListenerSets.
+  # Defaults to the chart's ListenerSet when listenerset.enabled=true.
   parentRefs: []
   # - name: gateway
   #   namespace: gateway-system
   #   sectionName: https
-  # Leave empty to match all hostnames accepted by the Gateway listener.
+  # Defaults to listenerset.hostname when the chart's ListenerSet is enabled.
+  # Otherwise, leave empty to match all hostnames accepted by the Gateway listener.
   hostnames: []
   rules:
     - matches:
         - path:
             type: PathPrefix
             value: /
+
+listenerset:
+  enabled: false
+  labels: {}
+  annotations: {}
+  # Parent Gateway; required when enabled.
+  parentRef: {}
+  #   name: envoy
+  #   namespace: envoy-gateway-system
+  # Required unless an explicit listener list is supplied below.
+  hostname: ""
+  # HTTPRoutes attach to this listener by default.
+  listenerName: https
+  port: 443
+  protocol: HTTPS
+  tls:
+    enabled: true
+    mode: Terminate
+    # Defaults to {release-fullname}-tls.
+    secretName: ""
+  allowedRoutes:
+    namespaces:
+      from: Same
+  # Overrides the synthesized listener; listenerName must select an entry
+  # when using automatic HTTPRoute attachment.
+  listeners: []
+  # Adds an HTTP listener on port 80 and a 308 redirect to the HTTPS port.
+  # Requires the synthesized HTTPS listener with TLS termination.
+  httpRedirect:
+    enabled: false
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious

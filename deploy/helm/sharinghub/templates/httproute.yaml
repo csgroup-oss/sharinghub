@@ -11,10 +11,22 @@ metadata:
   {{- end }}
 spec:
   parentRefs:
+    {{- if .Values.httproute.parentRefs }}
     {{- toYaml .Values.httproute.parentRefs | nindent 4 }}
+    {{- else if .Values.listenerset.enabled }}
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: {{ include "sharinghub.fullname" . }}
+      sectionName: {{ .Values.listenerset.listenerName }}
+    {{- end }}
   {{- with .Values.httproute.hostnames }}
   hostnames:
     {{- toYaml . | nindent 4 }}
+  {{- else }}
+  {{- if and .Values.listenerset.enabled .Values.listenerset.hostname }}
+  hostnames:
+    - {{ .Values.listenerset.hostname | quote }}
+  {{- end }}
   {{- end }}
   {{- with .Values.httproute.rules }}
   rules:

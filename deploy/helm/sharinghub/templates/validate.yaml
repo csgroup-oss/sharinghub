@@ -2,7 +2,41 @@
   {{- if .Values.ingress.enabled }}
     {{- fail "ingress.enabled and httproute.enabled cannot both be true" }}
   {{- end }}
-  {{- if not .Values.httproute.parentRefs }}
-    {{- fail "httproute.parentRefs is required when httproute.enabled=true" }}
+  {{- if and (not .Values.httproute.parentRefs) (not .Values.listenerset.enabled) }}
+    {{- fail "httproute.parentRefs is required when httproute.enabled=true unless listenerset.enabled=true" }}
+  {{- end }}
+{{- end }}
+{{- if .Values.listenerset.enabled }}
+  {{- if not .Values.listenerset.parentRef.name }}
+    {{- fail "listenerset.parentRef.name is required when listenerset.enabled=true" }}
+  {{- end }}
+  {{- if not .Values.listenerset.listeners }}
+    {{- if not .Values.listenerset.hostname }}
+      {{- fail "listenerset.hostname is required unless listenerset.listeners is set" }}
+    {{- end }}
+    {{- if and (has .Values.listenerset.protocol (list "HTTP" "TCP" "UDP")) .Values.listenerset.tls.enabled }}
+      {{- fail "listenerset.tls.enabled must be false for HTTP, TCP or UDP listeners" }}
+    {{- end }}
+    {{- if and (has .Values.listenerset.protocol (list "HTTPS" "TLS")) (not .Values.listenerset.tls.enabled) }}
+      {{- fail "listenerset.tls.enabled must be true for HTTPS or TLS listeners" }}
+    {{- end }}
+    {{- if and .Values.httproute.enabled (not .Values.httproute.parentRefs) (not (has .Values.listenerset.protocol (list "HTTP" "HTTPS"))) }}
+      {{- fail "automatic HTTPRoute attachment requires an HTTP or HTTPS listener" }}
+    {{- end }}
+  {{- else if and .Values.httproute.enabled (not .Values.httproute.parentRefs) }}
+    {{- $selected := false }}
+    {{- range .Values.listenerset.listeners }}
+      {{- if and (eq .name $.Values.listenerset.listenerName) (has .protocol (list "HTTP" "HTTPS")) }}
+        {{- $selected = true }}
+      {{- end }}
+    {{- end }}
+    {{- if not $selected }}
+      {{- fail "listenerset.listenerName must select an HTTP or HTTPS entry in listenerset.listeners for automatic HTTPRoute attachment" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Values.listenerset.httpRedirect.enabled }}
+  {{- if or (not .Values.listenerset.enabled) .Values.listenerset.listeners (ne .Values.listenerset.protocol "HTTPS") (not .Values.listenerset.tls.enabled) (ne .Values.listenerset.tls.mode "Terminate") (eq .Values.listenerset.listenerName "http") (eq (int .Values.listenerset.port) 80) }}
+    {{- fail "listenerset.httpRedirect.enabled requires listenerset.enabled=true and a synthesized HTTPS listener with TLS termination, a listenerName other than http and a port other than 80" }}
   {{- end }}
 {{- end }}
